@@ -1,0 +1,278 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fractal Christmas Forest v3</title><style>:root{font:16px system-ui,Segoe UI,sans-serif;background:#071b28;color:#e8f5ed}*{box-sizing:border-box}body{margin:0}header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:#133b40;padding:14px}h1{font-size:1.3rem;margin:0}nav{display:flex;gap:5px;flex-wrap:wrap}button{font:inherit;border:1px solid #699a88;background:#205b4e;color:white;border-radius:8px;padding:8px 12px;cursor:pointer}button:hover,button:focus-visible{outline:2px solid #b2f2bf}button.active{background:#b3e8c5;color:#14382e}button:disabled{opacity:.4}main{max-width:1280px;margin:auto;padding:18px}.page{display:none}.page.active{display:block}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card,.intro{background:#102e37;border:1px solid #38686b;border-radius:12px;padding:16px;min-width:0}.intro{max-width:780px;margin:30px auto;padding:30px}canvas{display:block;width:100%;height:auto;background:#061629;border-radius:8px}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}.controls label{display:flex;gap:5px;align-items:center}input{accent-color:#7fdfad}input[type=range]{width:115px}.code{background:#071721;border-radius:8px;overflow:auto;max-height:440px;font:12px/1.55 Consolas,monospace;padding:8px 0}.line{display:block;white-space:pre;padding:0 12px}.line.hot{background:#416344;box-shadow:inset 4px 0 #c4f3a8}.kw{color:#c7aaff}.comment{color:#93b3a7}.step{display:block;width:100%;text-align:left;margin:5px 0}.q{border-left:3px solid #d6b46b;padding-left:12px}.foot{display:flex;justify-content:space-between;margin-top:20px}body.light{background:#f2f8f5;color:#153d32}body.light header{background:#d8eee4}body.light .card,body.light .intro{background:white;color:#153d32}body.light .code{background:#eef3f4;color:#18363d}body.light .line.hot{background:#c5e6c8}body.light .kw{color:#673b98}body.light button{background:#d5eddf;color:#163b31}body.light button.active{background:#266d54;color:white}@media(max-width:800px){.grid{grid-template-columns:1fr}main{padding:10px}}</style></head><body><header><h1>🎄 Fractal Christmas Forest</h1><button id="theme">☀ Light mode</button><nav id="nav"></nav></header><main><div id="pages"></div><div class="foot"><button id="prev">← Previous</button><span id="progress"></span><button id="next">Next →</button></div></main><script>
+const $=x=>document.getElementById(x);$('theme').onclick=()=>{let b=document.body.classList.toggle('light');$('theme').textContent=b?'☾ Dark mode':'☀ Light mode'};
+const names=[['Mystery','intro'],['Arrowhead','arrow'],['Chaos','chaos'],['Scale','scale'],['Fern','fern'],['Decorations','decor'],['Extensions','ext'],['Forest','forest']];let page=0;
+const descriptions={arrow:['Arrowhead Curve','Build a path from recursive instructions. Advance one segment at a time before drawing the full curve.','What happens to the number of segments at each order?'],chaos:['Chaos Game','Start with three corners and no plotted points. Choose a corner, move halfway towards it, then plot.','How does randomness create a structured shape?'],scale:['Translate, Scale and Stack','Overlap three centred triangular sections. Control the relative scale and the distance between their tops.','How does spacing change the tree silhouette?'],fern:["Barnsley’s Fern",'Keep the original Barnsley fern unchanged. Build a Christmas tree from upward-curving, mirrored fern boughs along a vertical trunk, with overlapping levels and independent width and height scaling.','How do mirroring, scaling and overlap turn a single fern into a tree?'],decor:['Decorations','Baubles sample occupied green pixels. Trunks are wide and connect at the bottom edge of the foliage.','Why must decoration placement depend on the actual geometry?'],ext:['Extension Challenges','Falling snow, snowy upward-facing branches and gravity-biased DLA accumulation.','How might you simulate snow settling on a fractal?'],forest:['The Complete Forest','All four algorithms share a 0.75 section scale and 0.33 section spacing. Every tree is grounded on the snow.','What should be drawn first to preserve the correct visual layering?']};
+let html='<section id="intro" class="page"><div class="intro"><h2>The Christmas Fractal Mystery</h2><p>Three algorithms create a mysterious shape in very different ways. Explore them before deciding what connects them. Then create an organic tree, add decorations and combine everything into a snowy forest.</p><p class="q">Prediction: can a random process and a recursive process generate the same mathematical object?</p><button onclick="go(1)">Begin investigation →</button></div></section>';
+for(let [label,id] of names.slice(1)){let [title,desc,q]=descriptions[id];html+=`<section id="${id}" class="page"><h2>${title}</h2><p>${desc}</p><div class="grid"><div class="card"><canvas id="cv-${id}" width="720" height="540"></canvas><div id="controls-${id}" class="controls"></div><p id="status-${id}" aria-live="polite"></p><p class="q">${q}</p></div><div class="card"><h3>pygame-ce code</h3><p>Click an instruction to highlight the corresponding code.</p><div id="steps-${id}"></div><div id="code-${id}" class="code"></div><div class="controls"><button id="copy-${id}">Copy Python</button><button id="save-${id}">Download .py</button></div></div></div></section>`}$('pages').innerHTML=html;
+const modules={
+arrow:`import pygame
+import math
+
+# arrowhead.py
+# L-system: A -> B-A-B; B -> A+B+A
+def points(order):
+    seq='A'
+    for _ in range(order):
+        seq=''.join('B-A-B' if c=='A' else
+                    'A+B+A' if c=='B' else c for c in seq)
+    x=y=0.0
+    a=60 if order%2 else 0
+    path=[(x,y)]
+    for c in seq:
+        if c in 'AB':
+            x+=math.cos(math.radians(a))
+            y+=math.sin(math.radians(a))
+            path.append((x,y))
+        elif c=='+': a+=60
+        elif c=='-': a-=60
+    return path
+
+def draw_arrowhead(surface,cx,top,width,order=0):
+    path=points(order)
+    xs,ys=zip(*path)
+    h=width*math.sqrt(3)/2
+    k=min(width/max(1e-9,max(xs)-min(xs)),
+          h/max(1e-9,max(ys)-min(ys)))
+    coords=[(round(cx+(x-(min(xs)+max(xs))/2)*k),
+             round(top+h/2-(y-(min(ys)+max(ys))/2)*k))
+            for x,y in path]
+    pygame.draw.lines(surface,(55,190,105),False,coords,2)
+`,
+chaos:`import pygame
+import random
+import math
+
+# chaos.py
+def draw_chaos(surface,cx,top,width,count=0,fraction=.5):
+    h=width*math.sqrt(3)/2
+    corners=[(cx-width/2,top+h),(cx+width/2,top+h),(cx,top)]
+    for v in corners:
+        pygame.draw.circle(surface,(255,215,95),v,4)
+    x,y=cx,top+h/2
+    for _ in range(count):
+        vx,vy=random.choice(corners)
+        x+=fraction*(vx-x)
+        y+=fraction*(vy-y)
+        pos=(round(x),round(y))
+        if surface.get_rect().collidepoint(pos):
+            surface.set_at(pos,(55,190,105))
+`,
+scale:`import pygame
+import math
+
+# scale_tree.py
+def draw_fractal(surface,cx,top,width,depth=0):
+    def recurse(x,y,size,n):
+        if n==0:
+            h=size*math.sqrt(3)/2
+            pygame.draw.polygon(surface,(55,190,105),
+                [(x,y+h),(x+size,y+h),(x+size/2,y)])
+            return
+        half=size/2
+        h=half*math.sqrt(3)/2
+        recurse(x,y+h,half,n-1)
+        recurse(x+half,y+h,half,n-1)
+        recurse(x+half/2,y,half,n-1)
+    recurse(cx-width/2,top,width,depth)
+
+def draw_stacked_tree(surface,cx,top,width,depth=0,
+                      scale=.75,spacing=.33):
+    y=top
+    for factor in (scale*scale,scale,1):
+        w=width*factor
+        draw_fractal(surface,cx,y,w,depth)
+        y+=w*math.sqrt(3)/2*spacing
+    # Last triangle's base is where the trunk must attach.
+    return y+width*math.sqrt(3)/2*(1-spacing)
+`,
+fern:`import pygame
+import random
+import math
+
+# fern_tree.py
+# The Barnsley fern is unchanged. Its point coordinates are reused.
+def fern_points(count=30000,seed=42):
+    rng=random.Random(seed)
+    x=y=0.0
+    result=[]
+    for _ in range(count):
+        r=rng.random()
+        if r<.01: x,y=0,.16*y
+        elif r<.86: x,y=.85*x+.04*y,-.04*x+.85*y+1.6
+        elif r<.93: x,y=.20*x-.26*y,.23*x+.22*y+1.6
+        else: x,y=-.15*x+.28*y,.26*x+.24*y+.44
+        result.append((x/2.7,y/10))
+    return result
+
+def draw_fern(surface,cx,top,width,height,count=30000):
+    # Original fern: stem at the bottom, tip at the top.
+    for u,v in fern_points(count):
+        px=round(cx+u*width/2)
+        py=round(top+(1-v)*height)
+        if surface.get_rect().collidepoint(px,py):
+            surface.set_at((px,py),(55,190,105))
+
+def draw_fern_tree(surface,cx,top,width,height,
+                   levels=7,overlap=.42,scale=.88,
+                   width_scale=1.0,height_scale=1.0,count=30000):
+    # Arrange unchanged ferns as opposing horizontal boughs.
+    # A fern's stem attaches to the vertical trunk.
+    pts=fern_points(count)
+    for level in range(levels):
+        t=level/max(1,levels-1)
+        length=width*width_scale*(scale**level)/2
+        thickness=height/levels*height_scale
+        # Adjacent boughs overlap: tighter vertical spacing.
+        y=top+height - level*(height/(levels-1))*(1-overlap)
+        for side in (-1,1):
+            for u,v in pts:
+                # v runs from stem to tip, so boughs point outwards.
+                px=round(cx+side*v*length)
+                py=round(y-u*thickness/2)  # Flip so the fern curves upwards
+                if surface.get_rect().collidepoint(px,py):
+                    surface.set_at((px,py),(55,190,105))
+    pygame.draw.line(surface,(90,135,80),
+                     (cx,top),(cx,top+height),5)
+`,
+decor:`import pygame
+import random
+import math
+
+# decorations.py
+def draw_trunk(surface,cx,foliage_base,width=42,height=58):
+    # The trunk TOP edge touches the triangle's bottom edge.
+    pygame.draw.rect(surface,(110,68,39),
+        (round(cx-width/2),round(foliage_base),width,height))
+
+def draw_star(surface,cx,top,radius=15):
+    points=[]
+    for i in range(10):
+        a=-math.pi/2+i*math.pi/5
+        r=radius if i%2==0 else radius*.45
+        points.append((cx+math.cos(a)*r,top+math.sin(a)*r))
+    pygame.draw.polygon(surface,(255,218,75),points)
+
+def draw_baubles(surface,cx,top,width,height,count=20,seed=42):
+    rng=random.Random(seed)
+    candidates=[]
+    rect=surface.get_rect()
+    for y in range(max(0,int(top+8)),min(rect.height,int(top+height))):
+        for x in range(max(0,int(cx-width/2)),min(rect.width,int(cx+width/2))):
+            r,g,b,_=surface.get_at((x,y))
+            if g>r*1.3 and g>b*1.08 and g>65:
+                candidates.append((x,y))
+    colours=[(238,70,75),(255,209,75),(85,155,245)]
+    for x,y in rng.sample(candidates,min(count,len(candidates))):
+        pygame.draw.circle(surface,rng.choice(colours),
+                           (x,y),max(2,round(width/65)))
+`,
+ext:`import pygame
+import random
+
+# Extension 1: falling snow.
+flakes=[[random.randrange(900),random.randrange(620),
+         random.uniform(.5,2.5)] for _ in range(160)]
+def update_snow(surface,dt):
+    for f in flakes:
+        f[0]+=random.uniform(-.5,.5)*dt*60
+        f[1]+=f[2]*dt*60
+        if f[1]>=620: f[0],f[1]=random.randrange(900),0
+        pygame.draw.circle(surface,(245,250,255),
+                           (int(f[0])%900,int(f[1])),2)
+
+# Extension 2: snow on upward-facing branches.
+def snow_on_edge(surface,a,b):
+    pygame.draw.line(surface,(240,249,255),
+                     (a[0],a[1]-2),(b[0],b[1]-2),2)
+
+# Extension 3: gravity-biased diffusion-limited aggregation.
+def gravity_step(x,y):
+    return x+random.choice((-1,0,1)),y+random.choice((0,1,1,1))
+# TODO: occupancy grid, neighbour collision and sticking.
+`,
+forest:`import pygame
+import random
+import math
+from arrowhead import draw_arrowhead
+from chaos import draw_chaos
+from scale_tree import draw_stacked_tree
+from fern_tree import draw_fern_tree
+from decorations import draw_trunk,draw_star,draw_baubles
+
+# forest.py: place all modules in the same folder.
+pygame.init()
+screen=pygame.display.set_mode((900,620))
+rng=random.Random(2026)
+GROUND=540
+SCALE=.75
+SPACING=.33
+
+def background():
+    screen.fill((6,18,44))
+    for _ in range(180):
+        x,y=rng.randrange(900),rng.randrange(430)
+        if rng.random()<.25:
+            pygame.draw.line(screen,(255,230,150),(x-2,y),(x+2,y))
+            pygame.draw.line(screen,(255,230,150),(x,y-2),(x,y+2))
+        else: screen.set_at((x,y),(255,230,150))
+    pygame.draw.rect(screen,(220,239,250),(0,GROUND,900,80))
+
+def decorate(cx,top,width,height,base,seed):
+    draw_trunk(screen,cx,base,max(25,int(width*.16)),GROUND-base)
+    draw_baubles(screen,cx,top,width,height,20,seed)
+    draw_star(screen,cx,top,15)
+
+background()
+# Set each foliage base to GROUND - trunk height.
+BASE=GROUND-45
+# Use the same scale and spacing to position three sections.
+# All algorithms share these section dimensions.
+width=180
+section_height=width*math.sqrt(3)/2
+stack_height=(SCALE*SCALE+SCALE)*section_height*SPACING+section_height
+TOP=BASE-stack_height
+for cx,method in [(130,'fern'),(340,'arrow'),
+                  (560,'chaos'),(770,'scale')]:
+    if method=='fern':
+        draw_fern_tree(screen,cx,TOP,width,stack_height,7,.42,.88,1.0,1.2,16000)
+        base=BASE
+    elif method=='scale':
+        base=draw_stacked_tree(screen,cx,TOP,width,5,SCALE,SPACING)
+    else:
+        # Stack each algorithm's three sizes with the same transforms.
+        y=TOP
+        for f in (SCALE*SCALE,SCALE,1):
+            w=width*f
+            if method=='arrow': draw_arrowhead(screen,cx,y,w,6)
+            elif method=='chaos': draw_chaos(screen,cx,y,w,25000)
+            # Fern is assembled separately as paired boughs.
+            y+=w*math.sqrt(3)/2*SPACING
+        base=BASE
+    decorate(cx,TOP,width,stack_height,base,cx)
+pygame.display.flip()
+running=True
+while running:
+    for event in pygame.event.get():
+        if event.type==pygame.QUIT: running=False
+pygame.quit()
+`};
+const steps={arrow:[['Expand the recursive string','seq='],['Move and turn','for c in seq'],['Reflect vertically','coords='],['Draw line segments','pygame.draw.lines']],chaos:[['Define three corners','corners='],['Choose a random corner','random.choice'],['Move halfway','x+=fraction'],['Plot a point','surface.set_at']],scale:[['Base case','if n==0'],['Recurse into three copies','half=size/2'],['Apply scale','for factor in'],['Apply spacing','y+=w*']],fern:[['Generate original fern points','def fern_points'],['Draw the original fern','def draw_fern'],['Place paired horizontal boughs','for side in'],['Scale successive levels','scale**level'],['Draw the central trunk','pygame.draw.line']],decor:[['Attach the trunk at its top','def draw_trunk'],['Construct a star','def draw_star'],['Find occupied green pixels','candidates=[]'],['Draw baubles','pygame.draw.circle']],ext:[['Animate falling snow','def update_snow'],['Highlight upper-facing edges','def snow_on_edge'],['Bias diffusion downwards','def gravity_step']],forest:[['Import modules','from arrowhead'],['Set shared geometry','SCALE=.75'],['Draw snowy ground','def background'],['Draw the four methods','for cx,method'],['Handle window events','while running']]};
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}for(let id of Object.keys(modules)){let lines=modules[id].split('\n'),box=$('code-'+id);lines.forEach((s,i)=>{let e=document.createElement('div');e.className='line';e.innerHTML='<span class="comment">'+String(i+1).padStart(3)+' </span>'+esc(s).replace(/\b(def|import|from|for|while|if|elif|else|return|in|not|and|or|True|False)\b/g,'<span class="kw">$1</span>');box.append(e)});steps[id].forEach(([label,term],j)=>{let b=document.createElement('button');b.className='step';b.textContent=(j+1)+'. '+label;b.onclick=()=>{let i=lines.findIndex(s=>s.includes(term));[...box.children].forEach((e,k)=>e.classList.toggle('hot',k>=i&&k<i+4));if(i>=0)box.children[i].scrollIntoView({block:'nearest'})};$('steps-'+id).append(b)});$('copy-'+id).onclick=async()=>{try{await navigator.clipboard.writeText(modules[id]);$('copy-'+id).textContent='Copied'}catch(e){$('copy-'+id).textContent='Clipboard unavailable'}};$('save-'+id).onclick=()=>{let blob=new Blob([modules[id]],{type:'text/plain'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=({scale:'scale_tree',fern:'fern_tree',decor:'decorations',ext:'extensions'}[id]||id)+'.py';a.click();setTimeout(()=>URL.revokeObjectURL(url),500)}}
+names.forEach(([name,id],i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>go(i);$('nav').append(b)});function go(i){page=Math.max(0,Math.min(names.length-1,i));names.forEach(([n,id],j)=>$(id).classList.toggle('active',i===j));[...$('nav').children].forEach((b,j)=>b.classList.toggle('active',j===i));$('prev').disabled=i===0;$('next').disabled=i===names.length-1;$('progress').textContent=(i+1)+' / '+names.length;window.scrollTo(0,0)}$('prev').onclick=()=>go(page-1);$('next').onclick=()=>go(page+1);
+const ctx=id=>$('cv-'+id).getContext('2d');function clear(c){c.fillStyle='#061629';c.fillRect(0,0,720,540)}function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function arrowPoints(cx,top,w,n){let s='A';for(let i=0;i<n;i++)s=[...s].map(z=>z==='A'?'B-A-B':z==='B'?'A+B+A':z).join('');let x=0,y=0,a=n%2?60:0,p=[[0,0]];for(let z of s){if(z==='A'||z==='B'){x+=Math.cos(a*Math.PI/180);y+=Math.sin(a*Math.PI/180);p.push([x,y])}else if(z==='+')a+=60;else if(z==='-')a-=60}let xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys),h=w*Math.sqrt(3)/2,k=Math.min(w/Math.max(1e-9,maxx-minx),h/Math.max(1e-9,maxy-miny));return p.map(([xx,yy])=>[cx+(xx-(minx+maxx)/2)*k,top+h/2-(yy-(miny+maxy)/2)*k])}function drawPath(c,p,n=p.length-1){c.strokeStyle='#55c58a';c.lineWidth=2;c.beginPath();p.slice(0,n+1).forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()}
+let as={order:0,n:0,run:false,p:[]};$('controls-arrow').innerHTML='<label>Order <input id="ao" type="range" min="0" max="7" value="0"><output id="aov">0</output></label><button id="astep">Next line</button><button id="arun">Draw / pause</button><button id="areset">Reset</button>';function resetA(){as.order=+$('ao').value;as.p=arrowPoints(360,65,460,as.order);as.n=as.order===0?1:0;as.run=false;$('aov').textContent=as.order;renderA()}function renderA(){let c=ctx('arrow');clear(c);drawPath(c,as.p,as.n);$('status-arrow').textContent=as.n+' / '+(as.p.length-1)+' line segments'}$('ao').oninput=resetA;$('astep').onclick=()=>{as.run=false;as.n=Math.min(as.p.length-1,as.n+1);renderA()};$('arun').onclick=()=>{if(as.n>=as.p.length-1)as.n=0;as.run=!as.run};$('areset').onclick=resetA;function aframe(){if(as.run){as.n=Math.min(as.p.length-1,as.n+1);renderA();if(as.n>=as.p.length-1)as.run=false}requestAnimationFrame(aframe)}resetA();requestAnimationFrame(aframe);
+let cs={x:360,y:270,n:0,run:false};const corners=[[130,465],[590,465],[360,65]];$('controls-chaos').innerHTML='<button id="cstep">Next point</button><button id="crun">Draw / pause</button><button id="creset">Reset</button><label>Speed <input id="cspeed" type="range" min="1" max="1000" value="150"></label><label>Fraction <input id="cf" type="range" min="25" max="75" value="50"><output id="cfv">0.50</output></label>';function resetC(){cs={x:360,y:270,n:0,run:false};let c=ctx('chaos');clear(c);c.fillStyle='#ffda73';for(let [x,y] of corners){c.beginPath();c.arc(x,y,5,0,Math.PI*2);c.fill()}$('status-chaos').textContent='0 points'}function pointC(){let v=corners[Math.floor(Math.random()*3)],f=+$('cf').value/100;cs.x+=f*(v[0]-cs.x);cs.y+=f*(v[1]-cs.y);let c=ctx('chaos');c.fillStyle='#55c58a';c.fillRect(cs.x,cs.y,1.4,1.4);cs.n++}$('cstep').onclick=()=>{cs.run=false;pointC();$('status-chaos').textContent=cs.n+' points'};$('crun').onclick=()=>cs.run=!cs.run;$('creset').onclick=resetC;$('cf').oninput=()=>{$('cfv').textContent=(+$('cf').value/100).toFixed(2);resetC()};function cframe(){if(cs.run){for(let i=0;i<+$('cspeed').value;i++)pointC();$('status-chaos').textContent=cs.n.toLocaleString()+' points'}requestAnimationFrame(cframe)}resetC();requestAnimationFrame(cframe);
+function fract(c,cx,top,w,d){c.fillStyle='#55c58a';function rec(x,y,s,n){if(!n){let h=s*Math.sqrt(3)/2;c.beginPath();c.moveTo(x,y+h);c.lineTo(x+s,y+h);c.lineTo(x+s/2,y);c.fill();return}let a=s/2,h=a*Math.sqrt(3)/2;rec(x,y+h,a,n-1);rec(x+a,y+h,a,n-1);rec(x+a/2,y,a,n-1)}rec(cx-w/2,top,w,d)}function stack(c,cx,top,w,d,scale=.75,spacing=.33){let y=top;for(let f of [scale*scale,scale,1]){fract(c,cx,y,w*f,d);y+=w*f*Math.sqrt(3)/2*spacing}return y+w*Math.sqrt(3)/2*(1-spacing)}
+$('controls-scale').innerHTML='<label>Depth <input id="sd" type="range" min="0" max="6" value="0"><output id="sdv">0</output></label><label>Scale <input id="ss" type="range" min="50" max="100" value="75"><output id="ssv">0.75</output></label><label>Distance <input id="sp" type="range" min="10" max="80" value="33"><output id="spv">0.33</output></label>';function renderS(){let c=ctx('scale');clear(c);stack(c,360,45,320,+$('sd').value,+$('ss').value/100,+$('sp').value/100);$('sdv').textContent=$('sd').value;$('ssv').textContent=(+$('ss').value/100).toFixed(2);$('spv').textContent=(+$('sp').value/100).toFixed(2)}['sd','ss','sp'].forEach(x=>$(x).oninput=renderS);renderS();
+function fernPoints(n,seed=42){let r=rng(seed),x=0,y=0,p=[];for(let i=0;i<n;i++){let t=r(),nx,ny;if(t<.01){nx=0;ny=.16*y}else if(t<.86){nx=.85*x+.04*y;ny=-.04*x+.85*y+1.6}else if(t<.93){nx=.20*x-.26*y;ny=.23*x+.22*y+1.6}else{nx=-.15*x+.28*y;ny=.26*x+.24*y+.44}x=nx;y=ny;p.push([x/2.7,y/10])}return p}
+function fern(c,cx,top,w,h,n=30000){c.fillStyle='#55c58a';for(let [u,v] of fernPoints(n))c.fillRect(cx+u*w/2,top+(1-v)*h,1.4,1.4)}
+function fernTree(c,cx,top,w,h,levels=7,overlap=.42,scale=.88,n=18000,widthScale=1,heightScale=1){let pts=fernPoints(n);c.fillStyle='#55c58a';for(let level=0;level<levels;level++){let length=w*widthScale*Math.pow(scale,level)/2,thick=h/levels*heightScale,y=top+h-level*h/(levels-1)*(1-overlap);for(let side of [-1,1])for(let [u,v] of pts)c.fillRect(cx+side*v*length,y-u*thick/2,1.4,1.4)}c.strokeStyle='#688a57';c.lineWidth=5;c.beginPath();c.moveTo(cx,top);c.lineTo(cx,top+h);c.stroke()}
+$('controls-fern').innerHTML='<button id="foriginal">Original fern</button><button id="ftree">Christmas tree</button><label>Bough pairs <input id="fl" type="range" min="3" max="12" value="7"><output id="flv">7</output></label><label>Overlap <input id="fo" type="range" min="0" max="80" value="42"><output id="fov">0.42</output></label><label>Scale per level <input id="fs" type="range" min="70" max="100" value="88"><output id="fsv">0.88</output></label><label>Fern width <input id="fw" type="range" min="50" max="180" value="100"><output id="fwv">1.00</output></label><label>Fern height <input id="fh" type="range" min="50" max="180" value="120"><output id="fhv">1.20</output></label>';let fernMode='original';function renderF(){let c=ctx('fern');clear(c);if(fernMode==='original')fern(c,360,45,400,430,35000);else fernTree(c,360,45,470,420,+$('fl').value,+$('fo').value/100,+$('fs').value/100,12000,+$('fw').value/100,+$('fh').value/100);$('flv').textContent=$('fl').value;$('fov').textContent=(+$('fo').value/100).toFixed(2);$('fsv').textContent=(+$('fs').value/100).toFixed(2);$('fwv').textContent=(+$('fw').value/100).toFixed(2);$('fhv').textContent=(+$('fh').value/100).toFixed(2);$('status-fern').textContent=fernMode==='original'?'Unmodified Barnsley fern':'Overlapping, upward-curving fern boughs, smaller towards the tip'}$('foriginal').onclick=()=>{fernMode='original';renderF()};$('ftree').onclick=()=>{fernMode='tree';renderF()};['fl','fo','fs','fw','fh'].forEach(x=>$(x).oninput=()=>{fernMode='tree';renderF()});renderF();
+function trunk(c,x,base,w=42,h=58){c.fillStyle='#875136';c.fillRect(x-w/2,base,w,h)}function star(c,x,y,r=15){c.fillStyle='#ffdf74';c.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr)}c.fill()}
+function baubles(c,cx,top,w,h,n=20,seed=42){let data=c.getImageData(0,0,720,540).data,valid=[],r=rng(seed);for(let y=Math.max(0,Math.floor(top+8));y<Math.min(540,top+h);y+=2)for(let x=Math.max(0,Math.floor(cx-w/2));x<Math.min(720,cx+w/2);x+=2){let i=(y*720+x)*4,red=data[i],g=data[i+1],b=data[i+2];if(g>red*1.3&&g>b*1.08&&g>65)valid.push([x,y])}let colors=['#f65b6c','#ffd45b','#7ebdfd'];for(let i=0;i<n&&valid.length;i++){let [x,y]=valid[Math.floor(r()*valid.length)];c.fillStyle=colors[Math.floor(r()*3)];c.beginPath();c.arc(x,y,Math.max(2,w/65),0,Math.PI*2);c.fill()}}
+$('controls-decor').innerHTML='<label><input type="checkbox" id="dt" checked>Trunk</label><label><input type="checkbox" id="ds" checked>Star</label><label><input type="checkbox" id="db" checked>Baubles</label><label>Number <input id="dn" type="range" min="0" max="60" value="25"></label>';function renderD(){let c=ctx('decor');clear(c);fract(c,360,65,400,5);let base=65+400*Math.sqrt(3)/2;if($('dt').checked)trunk(c,360,base,48,65);if($('db').checked)baubles(c,360,65,400,350,+$('dn').value);if($('ds').checked)star(c,360,65,18)}['dt','ds','db','dn'].forEach(x=>$(x).oninput=renderD);renderD();
+function sky(c){c.fillStyle='#06162f';c.fillRect(0,0,720,540);let r=rng(2026);c.fillStyle='#ffe5a0';for(let i=0;i<140;i++){let x=r()*720,y=r()*370;if(r()<.2){c.fillRect(x-2,y,5,1);c.fillRect(x,y-2,1,5)}else c.fillRect(x,y,2,2)}c.fillStyle='#e1eff9';c.fillRect(0,470,720,70)}
+function forest(c){sky(c);let ground=470,base=440,w=145,sc=.75,sp=.33,h=w*Math.sqrt(3)/2,treeHeight=h*(1+(sc*sc+sc)*sp),top=base-treeHeight;for(let [cx,method] of [[90,'fern'],[270,'arrow'],[450,'chaos'],[630,'scale']]){if(method==='fern')fernTree(c,cx,top,w,treeHeight,7,.42,.88,9000,1,1.2);else if(method==='scale')stack(c,cx,top,w,5,sc,sp);else{let y=top;for(let f of [sc*sc,sc,1]){let ww=w*f;if(method==='arrow')drawPath(c,arrowPoints(cx,y,ww,6));else if(method==='chaos')chaosForest(c,cx,y,ww,12000,cx+Math.round(ww));y+=ww*Math.sqrt(3)/2*sp}}trunk(c,cx,base,30,ground-base);baubles(c,cx,top,w,treeHeight,16,cx);star(c,cx,top,12)}}function chaosForest(c,cx,top,w,n,seed){let h=w*Math.sqrt(3)/2,v=[[cx-w/2,top+h],[cx+w/2,top+h],[cx,top]],x=cx,y=top+h/2,r=rng(seed);c.fillStyle='#55c58a';for(let i=0;i<n;i++){let q=v[Math.floor(r()*3)];x+=(q[0]-x)*.5;y+=(q[1]-y)*.5;c.fillRect(x,y,1.4,1.4)}}
+$('controls-forest').innerHTML='<button id="redraw">Redraw</button><label><input type="checkbox" id="snow">Falling snow</label>';$('redraw').onclick=()=>forest(ctx('forest'));let flakes=Array.from({length:120},(_,i)=>[rng(i+1)()*720,rng(i+400)()*540,.5+(i%3)*.4]);function frame(){if($('snow').checked){let c=ctx('forest');forest(c);c.fillStyle='#fff';for(let f of flakes){f[1]+=f[2];f[0]+=.2;if(f[1]>540)f[1]=0;c.fillRect(f[0]%720,f[1],2,2)}}requestAnimationFrame(frame)}forest(ctx('forest'));requestAnimationFrame(frame);$('controls-ext').innerHTML='<button id="viewForest">View completed forest →</button>';$('viewForest').onclick=()=>go(7);forest(ctx('ext'));go(0);
+</script></body></html>
